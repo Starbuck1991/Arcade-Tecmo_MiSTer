@@ -70,6 +70,16 @@ entity tecmo is
     sys       : in nibble_t;
     pause     : in std_logic;
 
+    -- Adaptador de hiscores: J. M. Artés, 2026.
+    hs_req : in std_logic;
+    hs_ack : out std_logic;
+    hs_valid : in std_logic;
+    hs_write : in std_logic;
+    hs_addr : in unsigned(15 downto 0);
+    hs_wdata : in byte_t;
+    hs_rdata : out byte_t;
+    hs_ready : out std_logic;
+
     -- DIP switches
     dip_1 : in byte_t;
     dip_2 : in byte_t;
@@ -117,6 +127,12 @@ architecture arch of tecmo is
 
   -- the current game configuration
   signal game_config : game_config_t;
+
+  signal hs_busak_n : std_logic;
+  signal hs_cycles : natural range 0 to 2 := 0;
+  signal ram_addr_mux : unsigned(15 downto 0);
+  signal ram_data_mux : byte_t;
+  signal ram_write_mux : std_logic;
 
   -- CPU signals
   signal cpu_addr    : unsigned(CPU_ADDR_WIDTH-1 downto 0);
@@ -219,6 +235,23 @@ architecture arch of tecmo is
     end case;
   end reorder_buttons;
 begin
+  hs_ack <= not hs_busak_n;
+  hs_ready <= '1' when hs_busak_n = '0' and hs_valid = '1' and hs_cycles = 2 and gpu_busy = '0' else '0';
+  hs_rdata <= work_ram_dout or gpu_dout;
+  ram_addr_mux <= hs_addr when hs_busak_n = '0' else cpu_addr;
+  ram_data_mux <= hs_wdata when hs_busak_n = '0' else cpu_dout;
+  ram_write_mux <= hs_write and hs_valid when hs_busak_n = '0' else not cpu_wr_n;
+  process(clk)
+  begin
+    if rising_edge(clk) then
+      if reset = '1' or hs_busak_n = '1' or hs_valid = '0' or gpu_busy = '1' then
+        hs_cycles <= 0;
+      elsif hs_cycles < 2 then
+        hs_cycles <= hs_cycles + 1;
+      end if;
+    end if;
+  end process;
+
   -- generate a 6MHz clock enable signal
   clock_divider_6 : entity work.clock_divider
   generic map (DIVISOR => natural(CLK_FREQ/6.0))
@@ -258,10 +291,10 @@ begin
   port map (
     clk  => clk,
     cs   => work_ram_cs,
-    addr => cpu_addr(WORK_RAM_ADDR_WIDTH-1 downto 0),
-    din  => cpu_dout,
+    addr => ram_addr_mux(WORK_RAM_ADDR_WIDTH-1 downto 0),
+    din  => ram_data_mux,
     dout => work_ram_dout,
-    we   => not cpu_wr_n
+    we   => ram_write_mux
   );
 
   -- ROM controller
@@ -332,7 +365,7 @@ begin
     RESET_n     => not reset,
     CLK         => clk,
     CEN         => cen_6,
-    WAIT_n      => not (gpu_busy or pause_reg),
+    WAIT_n      => not (gpu_busy or (pause_reg and not hs_req)),
     INT_n       => cpu_int_n,
     M1_n        => cpu_m1_n,
     MREQ_n      => cpu_mreq_n,
@@ -341,7 +374,8 @@ begin
     WR_n        => cpu_wr_n,
     RFSH_n      => cpu_rfsh_n,
     HALT_n      => open,
-    BUSAK_n     => open,
+    BUSRQ_n     => not hs_req,
+    BUSAK_n     => hs_busak_n,
     unsigned(A) => cpu_addr,
     DI          => cpu_din,
     DO          => cpu_dout
@@ -368,9 +402,9 @@ begin
     busy => gpu_busy,
 
     -- RAM interface
-    ram_we   => not cpu_wr_n,
-    ram_addr => cpu_addr,
-    ram_din  => cpu_dout,
+    ram_we   => ram_write_mux,
+    ram_addr => ram_addr_mux,
+    ram_din  => ram_data_mux,
     ram_dout => gpu_dout,
 
     -- tile ROM interface
@@ -526,12 +560,12 @@ begin
   -- set chip select signals
   prog_rom_1_cs  <= '1' when addr_in_range(cpu_addr, game_config.mem_map.prog_rom_1)  else '0';
   prog_rom_2_cs  <= '1' when addr_in_range(cpu_addr, game_config.mem_map.prog_rom_2)  else '0';
-  work_ram_cs    <= '1' when addr_in_range(cpu_addr, game_config.mem_map.work_ram)    else '0';
-  char_ram_cs    <= '1' when addr_in_range(cpu_addr, game_config.mem_map.char_ram)    else '0';
-  fg_ram_cs      <= '1' when addr_in_range(cpu_addr, game_config.mem_map.fg_ram)      else '0';
-  bg_ram_cs      <= '1' when addr_in_range(cpu_addr, game_config.mem_map.bg_ram)      else '0';
-  sprite_ram_cs  <= '1' when addr_in_range(cpu_addr, game_config.mem_map.sprite_ram)  else '0';
-  palette_ram_cs <= '1' when addr_in_range(cpu_addr, game_config.mem_map.palette_ram) else '0';
+  work_ram_cs    <= '1' when addr_in_range(ram_addr_mux, game_config.mem_map.work_ram)    else '0';
+  char_ram_cs    <= '1' when addr_in_range(ram_addr_mux, game_config.mem_map.char_ram)    else '0';
+  fg_ram_cs      <= '1' when addr_in_range(ram_addr_mux, game_config.mem_map.fg_ram)      else '0';
+  bg_ram_cs      <= '1' when addr_in_range(ram_addr_mux, game_config.mem_map.bg_ram)      else '0';
+  sprite_ram_cs  <= '1' when addr_in_range(ram_addr_mux, game_config.mem_map.sprite_ram)  else '0';
+  palette_ram_cs <= '1' when addr_in_range(ram_addr_mux, game_config.mem_map.palette_ram) else '0';
   fg_scroll_cs   <= '1' when addr_in_range(cpu_addr, game_config.mem_map.fg_scroll)   else '0';
   bg_scroll_cs   <= '1' when addr_in_range(cpu_addr, game_config.mem_map.bg_scroll)   else '0';
   sound_cs       <= '1' when addr_in_range(cpu_addr, game_config.mem_map.sound)       else '0';

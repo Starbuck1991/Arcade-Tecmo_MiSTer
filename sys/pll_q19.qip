@@ -1,0 +1,2 @@
+# Quartus 19 utiliza las mismas fuentes de PLL suministradas para Quartus 17.
+source [file join $::quartus(qip_path) pll_q17.qip]

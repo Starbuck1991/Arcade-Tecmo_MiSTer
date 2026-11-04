@@ -229,6 +229,7 @@ localparam CONF_STR = {
   "O3,Flip Screen,Off,On;",
   "O46,Scandoubler Fx,None,HQ2x,CRT 25%,CRT 50%,CRT 75%;",
   "O7,Debug,Off,On;",
+  "O8,Autosave Hiscores,Off,On;",
   "-;",
   "DIP;",
   "-;",
@@ -271,6 +272,25 @@ wire        ioctl_wr;
 wire        ioctl_download;
 wire  [7:0] ioctl_index;
 
+// Motor reutilizado; adaptación Tecmo por J. M. Artés, 2026.
+wire ioctl_upload, ioctl_upload_req;
+wire [7:0] ioctl_din;
+wire hs_req, hs_ack, hs_valid, hs_write, hs_ready, hs_busy, hs_configured;
+wire [31:0] hs_addr;
+wire [7:0] hs_wdata, hs_rdata;
+jtframe_hiscore #(.HS_SCOREWIDTH(9), .CFG_ADDRESSWIDTH(4), .CFG_LENGTHWIDTH(2)) hiscores (
+  .clk(clk_sys), .reset(reset), .autosave(status[8]),
+  .cfg_download(ioctl_download && ioctl_index == 5),
+  .data_download(ioctl_download && ioctl_index == 6),
+  .data_upload(ioctl_upload && ioctl_index == 6),
+  .ioctl_upload_req(ioctl_upload_req), .ioctl_wr(ioctl_wr),
+  .ioctl_addr({2'b0, ioctl_addr}), .OSD_STATUS(OSD_STATUS),
+  .data_from_hps(ioctl_data), .data_to_hps(ioctl_din),
+  .takeover_req(hs_req), .takeover_ack(hs_ack),
+  .mem_valid(hs_valid), .mem_write(hs_write), .mem_addr(hs_addr),
+  .mem_wdata(hs_wdata), .mem_ready(hs_ready), .mem_rdata(hs_rdata),
+  .save_busy(hs_busy), .configured(hs_configured)
+);
 wire [10:0] ps2_key;
 
 wire  [10:0] joystick_0, joystick_1;
@@ -293,6 +313,11 @@ hps_io #(.CONF_STR(CONF_STR)) hps_io
   .ioctl_wr(ioctl_wr),
   .ioctl_download(ioctl_download),
   .ioctl_index(ioctl_index),
+  .ioctl_upload(ioctl_upload),
+  .ioctl_upload_req(ioctl_upload_req),
+  .ioctl_upload_index(8'd6),
+  .ioctl_din(ioctl_din),
+  .ioctl_wait(hs_busy),
 
   .joystick_0(joystick_0),
   .joystick_1(joystick_1),
@@ -468,6 +493,9 @@ tecmo #(.CLK_FREQ(96.0)) tecmo
   .cen_6(ce_pix),
 
   .debug(status[7]),
+  .hs_req(hs_req), .hs_ack(hs_ack), .hs_valid(hs_valid),
+  .hs_write(hs_write), .hs_addr(hs_addr[15:0]),
+  .hs_wdata(hs_wdata), .hs_rdata(hs_rdata), .hs_ready(hs_ready),
   .flip(status[3]),
 
   .joy_1({player_1_up, player_1_down, player_1_right, player_1_left}),
