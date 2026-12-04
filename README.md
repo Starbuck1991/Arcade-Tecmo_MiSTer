@@ -131,3 +131,7 @@ Program the DE10-Nano:
 ## Licence
 
 This project is licensed under the MIT licence. See the LICENCE file for more details.
+
+## High-score technical documentation
+
+See the [per-game technical documents](docs/highscores/README.md) for memory profiles, implementation details and the validation status of each game.

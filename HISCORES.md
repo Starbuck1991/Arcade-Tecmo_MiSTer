@@ -36,3 +36,7 @@ y XML. `support/compilar_tecmo.ps1` compila con Quartus 19.1 instalado localment
 preparando una copia de fuentes fuera de Dropbox y excluyendo salidas previas.
 Los artefactos se depositan junto a la carpeta del repositorio. No se incluyen
 ROM ni se modifica el comportamiento de los MRA oficiales sin configuración.
+
+## Documentos técnicos por juego
+
+Consulta el [índice de puntuaciones](docs/highscores/README.md) para el diseño, los perfiles y el estado de validación individual.
