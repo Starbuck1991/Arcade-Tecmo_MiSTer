@@ -7,14 +7,18 @@ la licencia GPL-3.0-or-later y los créditos de Alan Steremberg y Jim Gregory,
 con adaptación previa de J. M. Artés a partir del núcleo Bagman.
 La distribución de la combinación debe respetar las obligaciones GPL.
 
-## Juegos y uso
+## Perfiles y alcance
 
-Rygar, Gemini Wing y Silkworm comparten `Tecmo_Hiscore.rbf`, con MRA separados
-`Nombre (Hiscore).mra`. Activar `Autosave Hiscores`; abrir OSD comprueba cambios
-y solicita guardado. Cada MRA tiene NVRAM independiente. Capacidad: 464, 79
-y 132 bytes, respectivamente. J. M. Artés confirmó el funcionamiento físico
-en Gemini Wing el 4 de noviembre de 2026. Rygar y Silkworm siguen pendientes
-de validación física; comparten el adaptador, pero esa prueba no los valida.
+| Juego | Bytes NVRAM | Validación funcional |
+|---|---:|---|
+| Gemini Wing | 79 | Guardado y restauración validados. |
+| Rygar | 464 | Validación individual pendiente. |
+| Silkworm | 132 | Validación individual pendiente. |
+
+Los perfiles son independientes aunque compartan adaptador y RBF. El motor
+comprueba las firmas de inicialización antes de restaurar, captura los rangos
+y solicita la subida únicamente al detectar cambios relevantes. La apertura
+del OSD inicia esa comprobación; no implica una subida incondicional.
 
 ## Diseño
 
@@ -29,13 +33,12 @@ Los rangos y validadores se atribuyen a MAME `plugins/hiscore/hiscore.dat`;
 la transcripción está en `support/hiscore-profiles.json`. No se han añadido
 excepciones para ignorar cambios sin pruebas binarias que las justifiquen.
 
-## Generación y compilación
+## Generación de perfiles
 
-Ejecutar `python support/generar_mra.py` genera los tres MRA, validando tamaños
-y XML. `support/compilar_tecmo.ps1` compila con Quartus 19.1 instalado localmente,
-preparando una copia de fuentes fuera de Dropbox y excluyendo salidas previas.
-Los artefactos se depositan junto a la carpeta del repositorio. No se incluyen
-ROM ni se modifica el comportamiento de los MRA oficiales sin configuración.
+`support/generar_mra.py` genera los tres perfiles de configuración a partir de
+`support/hiscore-profiles.json` y comprueba tamaños y XML. Los descriptores
+se transfieren por IOCTL 5; cada perfil define la longitud exacta de su NVRAM
+en IOCTL 6. La capacidad del motor es de 512 bytes y 16 descriptores.
 
 ## Documentos técnicos por juego
 
